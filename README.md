@@ -22,6 +22,6 @@ en haut du script de `index.html`.
 
 ## Licences
 
-- WebLLM (`web-llm.js`) : Apache 2.0, voir `LICENSE-web-llm.txt`
+- WebLLM 0.2.79 (`web-llm.js`) : Apache 2.0, voir `LICENSE-web-llm.txt`. Ne pas passer à 0.2.89 : réponses incohérentes constatées sur GPU NVIDIA.
 - Qwen2.5-1.5B-Instruct : Apache 2.0
 - Police Archivo : SIL Open Font License 1.1

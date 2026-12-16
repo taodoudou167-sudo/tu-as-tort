@@ -382,7 +382,7 @@ button,textarea{font:inherit;color:inherit}
     var acc = '';
     return engine.chat.completions.create({
       messages: buildPrompt(), stream: true,
-      temperature: 0.3, top_p: 0.9, frequency_penalty: 0.3, max_tokens: 230
+      temperature: 0.3, top_p: 0.9, max_tokens: 230
     }).then(function (chunks) {
       var it = chunks[Symbol.asyncIterator]();
       function step() {
