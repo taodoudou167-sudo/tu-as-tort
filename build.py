@@ -16,7 +16,7 @@ HF_REPO = "mlc-ai/" + MODEL_ID
 # Ne pas passer à web-llm 0.2.89 : testé le 16.12.2026, ses réponses sont incohérentes sur GPU NVIDIA.
 WASM_URL = ("https://raw.githubusercontent.com/mlc-ai/binary-mlc-llm-libs/main/"
             "web-llm-models/v0_2_48/Qwen2-1.5B-Instruct-q4f16_1-ctx4k_cs1k-webgpu.wasm")
-SITE_FILES = ["index.html", "worker.js", "web-llm.js", "archivo.woff2",
+SITE_FILES = ["index.html", "worker.js", "web-llm-0.2.79.js", "archivo.woff2",
               "icon-180.png", "icon-512.png", "manifest.webmanifest"]
 PAGES_LIMIT = 1_000_000_000  # GitHub Pages : 1 Go maximum par site
 
@@ -63,7 +63,7 @@ def download_model() -> None:
 
 
 def download_wasm(dest: Path) -> None:
-    cached = CACHE.parent / (MODEL_ID + ".wasm")
+    cached = CACHE.parent / (MODEL_ID + "-v0_2_48.wasm")
     if not cached.is_file() or cached.stat().st_size < 100_000:
         print("Téléchargement de la bibliothèque WebGPU…")
         with urllib.request.urlopen(WASM_URL, timeout=120) as r:
@@ -84,7 +84,8 @@ def main() -> None:
     download_model()
     model_dir = SITE / "models" / MODEL_ID / "resolve" / "main"
     shutil.copytree(CACHE, model_dir, ignore=shutil.ignore_patterns(".cache"))
-    download_wasm(SITE / "models" / (MODEL_ID + ".wasm"))
+    # Le nom contient la version : un navigateur ne réutilisera jamais un ancien .wasm en cache.
+    download_wasm(SITE / "models" / (MODEL_ID + "-v0_2_48.wasm"))
 
     total = sum(f.stat().st_size for f in SITE.rglob("*") if f.is_file())
     print(f"Taille du site : {total / 1e6:.0f} Mo")
