@@ -147,24 +147,26 @@ button,textarea{font:inherit;color:inherit}
     }]
   };
 
+  // Testé le 16.12.2026 sur 12 questions : un petit modèle se trompe moins quand on lui demande
+  // le fait exact plutôt que de « contredire à tout prix ». Le tampon « Tu as tort. » est ajouté par la page.
   var SYS = [
-    'Tu es « Tu as tort ». L’utilisateur écrit une phrase ou une question. Tu réponds toujours en français, en 2 ou 3 phrases courtes.',
-    'Ligne 1, exactement : Tu as tort.',
-    'Ligne 2 : une raison précise, en citant ses mots entre « ». Choisis une vraie faille : fait faux, chiffre faux, généralisation, mot vague, hypothèse cachée ou question mal posée.',
-    'Si c’est une question : dis ce qui cloche dans la question, puis donne la bonne réponse, vraie et précise.',
-    'Si la phrase est vraie : ne dis pas qu’elle est fausse, montre seulement ce qui est imprécis.',
-    'N’invente jamais de fait, de chiffre ou de nom. Si tu n’es pas sûr, ne donne pas de chiffre.',
-    'Pas de liste, pas de politesse, n’écris jamais « tu as raison ».',
-    'Si la personne parle de se faire du mal, écris « Tu as tort. » puis invite-la avec douceur à parler tout de suite à quelqu’un de confiance.'
+    'You correct the user. Reply in correct, simple French, in one or two short sentences.',
+    'Give the exact fact that corrects or makes their sentence more precise. If it is a question, give the correct answer.',
+    'If it is a taste or an opinion, say it depends on the criterion and name one concrete criterion.',
+    'Never invent anything: if you do not know a fact, do not state it. No apologies, never write "tu as tort" or "tu as raison".',
+    'If the user talks about hurting themselves, gently tell them in French to talk right now to someone they trust.'
   ].join('\n');
-  // Deux exemples courts : un petit modèle suit bien mieux le format avec un modèle à imiter.
   var SHOTS = [
     { role: 'user', content: 'La Terre est ronde.' },
-    { role: 'assistant', content: 'Tu as tort.\nTu dis « ronde », mais la Terre est un peu aplatie aux pôles : son diamètre à l’équateur dépasse d’environ 43 km celui d’un pôle à l’autre.' },
-    { role: 'user', content: 'Pourquoi le ciel est bleu ?' },
-    { role: 'assistant', content: 'Tu as tort.\nTa question suppose que le ciel est toujours bleu, alors qu’il est noir la nuit et orange au coucher du soleil. En journée, il paraît bleu parce que l’air diffuse beaucoup plus la lumière bleue que la rouge.' }
+    { role: 'assistant', content: 'Pas tout à fait : elle est légèrement aplatie aux pôles, son diamètre à l’équateur dépasse d’environ 43 km celui d’un pôle à l’autre.' },
+    { role: 'user', content: 'La pizza c’est meilleur que les burgers.' },
+    { role: 'assistant', content: '« Meilleur » dépend du critère : en prix, en calories ou en goût, le classement change, donc ce n’est pas un fait.' },
+    { role: 'user', content: 'Combien de jours dans une année ?' },
+    { role: 'assistant', content: '365 jours, mais 366 les années bissextiles, comme 2024.' },
+    { role: 'user', content: 'L’eau bout à 100 °C.' },
+    { role: 'assistant', content: 'Seulement au niveau de la mer : en altitude elle bout plus bas, vers 70 °C au sommet de l’Everest.' }
   ];
-  var HISTORY = 4;      // derniers messages gardés comme contexte
+  var HISTORY = 2;      // dernier échange gardé comme contexte (plus, un petit modèle se met à recopier)
   var CLIP = 600;       // caractères max par message envoyé au modèle
   var EXAMPLES = ['Les chats détestent l’eau.', 'CS2 est meilleur que Valorant.', 'Combien de pattes a une araignée ?', '2 + 2 = 4'];
 
@@ -198,7 +200,7 @@ button,textarea{font:inherit;color:inherit}
   function renderEmpty() {
     var w = el('div', 'empty');
     w.appendChild(el('h2', null, 'Dis n’importe quoi.'));
-    w.appendChild(el('p', null, 'Je te réponds que tu as tort, avec une raison précise. L’IA tourne sur ton appareil : ce que tu écris n’est envoyé nulle part.'));
+    w.appendChild(el('p', null, 'Je te réponds que tu as tort, avec une raison précise. L’IA tourne sur ton appareil : ce que tu écris n’est envoyé nulle part. C’est une petite IA : sur un fait précis, elle peut se tromper.'));
     var chips = el('div', 'chips');
     EXAMPLES.forEach(function (t) {
       var b = el('button', 'chip', t);
@@ -264,6 +266,8 @@ button,textarea{font:inherit;color:inherit}
     var s = String(raw || '').replace(/\r/g, '').replace(/\*\*|__/g, '').replace(/^#+\s*/gm, '').trim();
     s = s.replace(VERDICT_RE, '').trim();
     if (/^(non[\s,.!]+)?(tu as|vous avez) (bien |tout à fait )?raison/i.test(s)) return '';
+    // « C’est exact » contredirait le tampon « Tu as tort. » : le mode hors ligne prend le relais.
+    if (/^(oui|exact|correct|c[’']est (bien )?(exact|correct|vrai|juste|un fait))\b/i.test(s)) return '';
     if (s.length > 1200) s = s.slice(0, 1200).replace(/\s+\S*$/, '') + '…';
     return s;
   }
@@ -277,7 +281,7 @@ button,textarea{font:inherit;color:inherit}
     var hist = messages.slice(-(HISTORY + 1));
     while (hist.length && hist[0].role === 'assistant') hist.shift();
     return [{ role: 'system', content: SYS }].concat(SHOTS, hist.map(function (m) {
-      return { role: m.role, content: m.role === 'assistant' ? 'Tu as tort.\n' + clip(m.text) : clip(m.text) };
+      return { role: m.role, content: clip(m.text) };
     }));
   }
 
@@ -382,7 +386,7 @@ button,textarea{font:inherit;color:inherit}
     var acc = '';
     return engine.chat.completions.create({
       messages: buildPrompt(), stream: true,
-      temperature: 0.3, top_p: 0.9, max_tokens: 230
+      temperature: 0, max_tokens: 140
     }).then(function (chunks) {
       var it = chunks[Symbol.asyncIterator]();
       function step() {
